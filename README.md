@@ -1,52 +1,202 @@
-# YouTube Transcript MCP Server for Claude Code, Cursor and Windsurf
+# TubeTranscript MCP server: YouTube transcripts for AI agents
 
-TubeTranscript is a hosted MCP server that lets AI agents fetch the transcript of a YouTube video, including videos without captions. Pro API key required.
+A hosted remote MCP server that gives an AI agent the transcript of a YouTube video, including videos without captions, plus a video's top comments and a channel's recent uploads. With Pro, the same server turns a transcript into chapters, hooks, a mindmap, subtitles or a blog draft.
 
 [![Examples and docs: MIT](https://img.shields.io/badge/examples%20and%20docs-MIT-blue)](LICENSE)
-[![Website: tubetranscript.io/youtube-transcript-mcp](https://img.shields.io/badge/website-tubetranscript.io-black)](https://tubetranscript.io/youtube-transcript-mcp)
+[![Website: tubetranscript.io](https://img.shields.io/badge/website-tubetranscript.io-black)](https://tubetranscript.io/youtube-transcript-mcp?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo)
 
 | At a glance | |
 | --- | --- |
-| Type | Remote MCP server, Streamable HTTP |
-| Hosting | Hosted by TubeTranscript. The server source is not in this repository. |
-| Auth | `Authorization: Bearer <Pro API key>` |
-| Price | Pro plan, $4.99/month (Enterprise $19/month) |
-| Registry names | `io.tubetranscript/transcripts`, `io.tubetranscript/ai-tools` |
+| Endpoint | `https://tubetranscript.io/api/mcp` (one server; `https://tubetranscript.io/api/mcp/tools` is an alias of the same server) |
+| Transport | Remote MCP, stateless Streamable HTTP |
+| Auth | OAuth 2.0 sign-in with a free account (dynamic client registration, PKCE S256). A Pro API key as `Authorization: Bearer` is an optional alternative for clients without OAuth. |
+| Free | `get_transcript`, `get_video_comments`, `get_channel_videos`, with a verified-email account: 15 transcripts per 24 hours, 3 of them transcribed from audio |
+| Pro | Everything else: `transcribe_url` and the AI tools. [Pricing](https://tubetranscript.io/pricing?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo) |
+| Registry names | `io.tubetranscript/transcripts` (and its alias `io.tubetranscript/ai-tools`) |
 
-> This repository holds setup configs, examples and docs only. The server itself is hosted and closed-source, and every tool call needs a Pro API key.
+> This repository holds setup configs, examples and docs only. The server itself is hosted and closed-source. TubeTranscript is not affiliated with, endorsed by or sponsored by YouTube or Google.
 
-## Quick start
+## Quick install
 
-TubeTranscript runs two remote MCP servers. `https://tubetranscript.io/api/mcp` fetches transcripts, and `https://tubetranscript.io/api/mcp/tools` turns a transcript into chapters, hooks, a mindmap, subtitles or a blog draft. Both take the same [Pro](https://tubetranscript.io/pricing) API key in an `Authorization: Bearer` header. The AI tools take the `job_id` that `get_transcript` returns, so register both.
+Every client uses the same URL: `https://tubetranscript.io/api/mcp`. Most sign in with OAuth, so no key is needed.
 
-In the examples, replace the placeholder `tt_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX` with your key, and keep any file that contains the key out of version control.
+| Client | Sign-in | Install |
+| --- | --- | --- |
+| Claude (claude.ai, Claude Desktop) | OAuth | [Custom connector](#claude-claudeai-and-claude-desktop) |
+| Claude Code | OAuth | `claude mcp add --transport http tubetranscript https://tubetranscript.io/api/mcp` |
+| Cursor | OAuth | [Add to Cursor](https://cursor.com/install-mcp?name=tubetranscript&config=eyJ1cmwiOiJodHRwczovL3R1YmV0cmFuc2NyaXB0LmlvL2FwaS9tY3AifQ%3D%3D) or [`mcp.json`](#cursor) |
+| VS Code | OAuth | [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522tubetranscript%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Ftubetranscript.io%252Fapi%252Fmcp%2522%257D) or [`mcp.json`](#vs-code) |
+| Codex | OAuth | `codex mcp add tubetranscript --url https://tubetranscript.io/api/mcp` |
+| Gemini CLI | OAuth | `gemini mcp add --transport http tubetranscript https://tubetranscript.io/api/mcp` |
+| Antigravity | OAuth | [`mcp_config.json`](#gemini-cli-and-antigravity) |
+| ChatGPT | OAuth | [Custom MCP server](#chatgpt) |
+| Goose | OAuth | [Deeplink or CLI](#goose) |
+| LM Studio | API key | [`mcp.json`](#lm-studio) |
+| Windsurf | API key | [`mcp_config.json`](#windsurf) |
+| n8n | API key | [MCP Client Tool node](#n8n) |
+
+The one-click links open the client's own install prompt. The Add to Cursor and VS Code links go through each vendor's web redirect; if a link does nothing in your client version, use the manual config in the matching section below.
+
+## Which tools can I use?
+
+| Tool | Plan | Returns |
+| --- | --- | --- |
+| `get_transcript` | Free | The transcript of a YouTube video as clean plain text, the video ID, a status and the `job_id` that stores it for your team. |
+| `get_video_comments` | Free | Top-level comments of a public video, top or newest first. |
+| `get_channel_videos` | Free | A channel's recent public uploads with ID, title, date and length. |
+| `transcribe_url` | Pro | The transcript of a YouTube, TikTok, Instagram or Facebook link, with the `job_id`. |
+| `extract_hooks` | Pro | Up to 10 hooks with start and end time, a title and a summary. |
+| `create_mindmap` | Pro | A Mermaid mindmap of the video. |
+| `generate_chapters` | Pro | YouTube chapters with clock times and titles. |
+| `generate_description` | Pro | A video description with tags and hashtags. |
+| `find_moments` | Pro | Short-clip moments with a hook, a reason and a quote. |
+| `analyze_hook` | Pro | An analysis of the opening, with rewrite suggestions. |
+| `translate_subtitles` | Pro | Subtitles translated into the languages you choose. |
+| `summarize_video` | Pro | A Markdown summary with key points linked to the second and quotes. |
+| `generate_brand_voice_blog` | Pro | A Markdown blog draft in one of your saved brand voices. |
+
+The AI tools read a transcript you already have and take the `job_id` that `get_transcript` returns; they never fetch videos themselves. A free account that calls a Pro tool gets a normal tool result with `PLAN_UPGRADE_REQUIRED` and an upgrade link, and nothing is charged. The server's `tools/list` is the authoritative list; other tools may be added or kept behind flags. Input and output fields are in the [MCP setup guide](https://tubetranscript.io/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo).
+
+A typical workflow takes two or three calls:
+
+1. The agent calls `get_transcript` with a video URL or ID and gets the transcript as plain text, plus a `job_id`.
+2. If `status` is `processing`, the video has no captions and its audio is being transcribed. The agent calls again with the same video after about 60 seconds.
+3. On Pro, the agent passes the `job_id` to an AI tool such as `generate_chapters` or `translate_subtitles`.
+
+Repeat calls are safe: your team's existing job for a video is reused, so nothing is transcribed twice. Over OAuth, `get_transcript` and `transcribe_url` return at most 60,000 characters per result with `total_chars` and `next_offset`; call again with `offset` for the rest.
+
+## Authentication
+
+1. **OAuth (recommended).** Add the URL to a client that supports remote MCP OAuth. The first request answers `401` with a pointer to the server's OAuth metadata, the client registers itself, and you sign in to TubeTranscript, choose your team and allow access. Scope is `mcp offline_access`. A free account needs a verified email; a Google sign-in is already verified. Revoke access any time under Security Settings in your dashboard.
+2. **Pro API key (optional).** For clients that cannot do OAuth, send `Authorization: Bearer tt_live_...` with a key from a Pro plan. The same key works on the REST API and shares its daily limit. In the examples, replace the placeholder `tt_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX` with your key and keep any file that contains it out of version control.
+
+Limits come from your plan: a free account gets 15 transcripts per 24 hours; Pro gets 100 tool calls per 24 hours per team, shared with the REST API. `initialize`, `tools/list` and `ping` are free. Errors, limits and the `402` and `429` responses used with API keys are described in the [setup guide](https://tubetranscript.io/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo#how-are-mcp-requests-authenticated-and-rate-limited) and [security and rate limits](https://tubetranscript.io/docs/security?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo).
+
+## Install, client by client
+
+### Claude (claude.ai and Claude Desktop)
+
+Open **Customize > Connectors** (or **Settings > Connectors**, depending on your version), choose **Add custom connector**, name it `TubeTranscript` and paste `https://tubetranscript.io/api/mcp`. Keep the default sign-in options, then follow the four steps in the browser: connect, sign in or create a free account, choose your team, allow. No API key is needed. See Anthropic's [custom connectors guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp). On Team and Enterprise plans an owner adds the connector under Organization settings first.
 
 ### Claude Code
 
-Export your key as `TUBETRANSCRIPT_API_KEY`, then register both servers:
+```bash
+claude mcp add --transport http tubetranscript https://tubetranscript.io/api/mcp
+```
+
+Run `/mcp` inside Claude Code, choose `tubetranscript` and authenticate in the browser. With a Pro API key instead:
 
 ```bash
 claude mcp add --transport http tubetranscript https://tubetranscript.io/api/mcp \
   --header "Authorization: Bearer $TUBETRANSCRIPT_API_KEY"
-claude mcp add --transport http tubetranscript-ai https://tubetranscript.io/api/mcp/tools \
-  --header "Authorization: Bearer $TUBETRANSCRIPT_API_KEY"
 ```
 
-Run `claude mcp list` to confirm both connect, then start a new session so the tools load. More in [examples/claude-code](examples/claude-code/README.md).
+Add `--scope user` to make it available in every project. Start a new session so the tools load. More in [examples/claude-code](examples/claude-code/README.md).
 
 ### Cursor
 
-Add both servers to `.cursor/mcp.json` in the project, or to `~/.cursor/mcp.json` for every project. Cursor detects the Streamable HTTP transport from the URL. The file is also at [examples/cursor/mcp.json](examples/cursor/mcp.json).
+One click: [Add to Cursor](https://cursor.com/install-mcp?name=tubetranscript&config=eyJ1cmwiOiJodHRwczovL3R1YmV0cmFuc2NyaXB0LmlvL2FwaS9tY3AifQ%3D%3D). Cursor's own link format is `cursor://anysphere.cursor-deeplink/mcp/install?name=...&config=<base64 of the JSON config>`; the link above carries `{"url":"https://tubetranscript.io/api/mcp"}`.
+
+Or add it by hand to `.cursor/mcp.json` in the project, or `~/.cursor/mcp.json` for every project, then click **Connect** next to the server in Cursor's MCP settings. The file is also at [examples/cursor/mcp.json](examples/cursor/mcp.json).
+
+```json
+{
+  "mcpServers": {
+    "tubetranscript": {
+      "url": "https://tubetranscript.io/api/mcp"
+    }
+  }
+}
+```
+
+With a Pro API key, add `"headers": { "Authorization": "Bearer tt_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" }` to the entry.
+
+### VS Code
+
+One click: [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522tubetranscript%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Ftubetranscript.io%252Fapi%252Fmcp%2522%257D). VS Code opens the server details so you can review the config before installing.
+
+Or add it to `.vscode/mcp.json` in the workspace (or your user `mcp.json`):
+
+```json
+{
+  "servers": {
+    "tubetranscript": {
+      "type": "http",
+      "url": "https://tubetranscript.io/api/mcp"
+    }
+  }
+}
+```
+
+Or from a terminal:
+
+```bash
+code --add-mcp '{"name":"tubetranscript","type":"http","url":"https://tubetranscript.io/api/mcp"}'
+```
+
+In Copilot agent mode, start the server; VS Code opens TubeTranscript in the browser to sign in.
+
+### Codex
+
+```bash
+codex mcp add tubetranscript --url https://tubetranscript.io/api/mcp
+codex mcp login tubetranscript
+```
+
+Or in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.tubetranscript]
+url = "https://tubetranscript.io/api/mcp"
+```
+
+With a Pro API key, set `bearer_token_env_var = "TUBETRANSCRIPT_API_KEY"` in the same table and export that variable.
+
+### Gemini CLI and Antigravity
+
+Gemini CLI:
+
+```bash
+gemini mcp add --transport http tubetranscript https://tubetranscript.io/api/mcp
+```
+
+That writes an `httpUrl` entry to `settings.json`. Gemini CLI supports OAuth for remote servers over HTTP.
+
+Antigravity (IDE and CLI) reads `~/.gemini/config/mcp_config.json`, or `.agents/mcp_config.json` in a workspace. It uses `serverUrl` and handles OAuth with PKCE automatically for servers that support dynamic client registration:
+
+```json
+{
+  "mcpServers": {
+    "tubetranscript": {
+      "serverUrl": "https://tubetranscript.io/api/mcp"
+    }
+  }
+}
+```
+
+### ChatGPT
+
+In ChatGPT on the web, open **Plugins**, select the plus button and choose **Add custom MCP server**. Enter the name `TubeTranscript` and the URL `https://tubetranscript.io/api/mcp`, choose OAuth for authentication, tick the acknowledgement and select **Create as a plugin**. Review the discovered tools before using them. Availability and permissions depend on your ChatGPT plan and workspace admin settings; see OpenAI's [custom MCP server guide](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta).
+
+### Goose
+
+Paste this link into your browser to open Goose's install prompt (it is not a clickable link on GitHub):
+
+```text
+goose://extension?url=https%3A%2F%2Ftubetranscript.io%2Fapi%2Fmcp&type=streamable_http&timeout=300&id=tubetranscript&name=TubeTranscript&description=YouTube%20transcripts%20for%20AI%20agents
+```
+
+Or run `goose configure`, choose **Add Extension**, then **Remote Extension (Streamable HTTP)**, and enter the URL. Goose's [extensions guide](https://goose-docs.ai/docs/getting-started/using-extensions/) documents the link format and OAuth for remote extensions.
+
+### LM Studio
+
+LM Studio's documentation shows static headers for remote servers and does not describe OAuth sign-in, so use a Pro API key. In the **Program** tab choose **Install > Edit mcp.json** and add:
 
 ```json
 {
   "mcpServers": {
     "tubetranscript": {
       "url": "https://tubetranscript.io/api/mcp",
-      "headers": { "Authorization": "Bearer tt_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" }
-    },
-    "tubetranscript-ai": {
-      "url": "https://tubetranscript.io/api/mcp/tools",
       "headers": { "Authorization": "Bearer tt_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" }
     }
   }
@@ -55,17 +205,13 @@ Add both servers to `.cursor/mcp.json` in the project, or to `~/.cursor/mcp.json
 
 ### Windsurf
 
-Add both servers to `~/.codeium/windsurf/mcp_config.json`. Windsurf uses `serverUrl` for remote servers. After saving, refresh the MCP server list in Cascade. The file is also at [examples/windsurf/mcp_config.json](examples/windsurf/mcp_config.json).
+Windsurf's documented remote format uses `serverUrl`. Add this to `~/.codeium/windsurf/mcp_config.json` with a Pro API key, then refresh the MCP server list in Cascade. The file is also at [examples/windsurf/mcp_config.json](examples/windsurf/mcp_config.json).
 
 ```json
 {
   "mcpServers": {
     "tubetranscript": {
       "serverUrl": "https://tubetranscript.io/api/mcp",
-      "headers": { "Authorization": "Bearer tt_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" }
-    },
-    "tubetranscript-ai": {
-      "serverUrl": "https://tubetranscript.io/api/mcp/tools",
       "headers": { "Authorization": "Bearer tt_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" }
     }
   }
@@ -78,72 +224,42 @@ Add an MCP Client Tool node to an AI Agent workflow and set:
 
 | n8n field | Value |
 | --- | --- |
-| Endpoint | `https://tubetranscript.io/api/mcp` (or `/api/mcp/tools`) |
+| Endpoint | `https://tubetranscript.io/api/mcp` |
 | Server Transport | HTTP Streamable |
 | Authentication | Bearer Auth |
-| Credential token | Your `tt_live_…` API key |
+| Credential token | Your `tt_live_...` Pro API key |
 
-Add a second MCP Client Tool node for `/api/mcp/tools`. See [examples/n8n](examples/n8n/README.md).
+One node is enough: the same endpoint serves every tool. See [examples/n8n](examples/n8n/README.md).
 
-## Give Claude Code a YouTube transcript
+## Try it
 
-Once both servers are registered, ask in plain language:
+Once connected, ask in plain language:
 
 ```text
-Use get_transcript to fetch https://www.youtube.com/watch?v=jNQXAC9IVRw and summarize it in five bullet points. If the status is "processing", wait about a minute and call it again.
+Get the transcript of https://www.youtube.com/watch?v=jNQXAC9IVRw and summarize it in five bullet points.
 ```
 
-A typical agent workflow takes two or three calls:
-
-1. The agent calls `get_transcript` with the video URL or ID and gets the transcript as plain text, plus a `job_id`.
-2. If `status` is `processing`, the video has no captions and its audio is being transcribed. The agent calls again with the same video after about 60 seconds.
-3. The agent passes the `job_id` to an AI tool such as `generate_chapters`, `extract_hooks` or `translate_subtitles`.
-
-Repeat calls are safe: your team's existing job for a video is reused, so nothing is transcribed twice.
-
-## Tools
-
-| Tool | Server | Returns |
-| --- | --- | --- |
-| `get_transcript` | `/api/mcp` | The transcript as clean plain text, the video ID, a status and the `job_id` that stores it for your team. |
-| `extract_hooks` | `/api/mcp/tools` | Up to 10 hooks with start and end time, a title and a summary. |
-| `create_mindmap` | `/api/mcp/tools` | A Mermaid mindmap of the video. |
-| `generate_chapters` | `/api/mcp/tools` | YouTube chapters with clock times and titles. |
-| `generate_description` | `/api/mcp/tools` | A video description with tags and hashtags. |
-| `find_moments` | `/api/mcp/tools` | Short-clip moments with a hook, a reason and a quote. |
-| `analyze_hook` | `/api/mcp/tools` | An analysis of the opening, with rewrite suggestions. |
-| `translate_subtitles` | `/api/mcp/tools` | Subtitles translated into the languages you choose. |
-| `generate_brand_voice_blog` | `/api/mcp/tools` | A Markdown blog draft in one of your saved brand voices. |
-
-`get_transcript` accepts `video_url` (any YouTube URL) or `video_id` (the 11-character ID). The AI tools read the transcript of a job you already have and never fetch videos themselves. Calling one again with the same `job_id` returns the stored result. Full input and output fields are in the [MCP setup guide](https://tubetranscript.io/docs/mcp).
+On Pro: "Find three 30-second Shorts moments in this video: <link>" or "Turn this transcript into a mindmap".
 
 ## YouTube videos without captions
 
-When a video has no captions, `get_transcript` falls back to audio transcription instead of returning an error. It returns `status: "processing"` and an empty transcript; call it again with the same video after about a minute until the status is `completed`. On Pro it handles videos up to 2 hours. Private and removed videos, and live streams in progress, still fail.
+When a video has no captions, `get_transcript` falls back to audio transcription instead of returning an error. It returns `status: "processing"` and an empty transcript; call it again with the same video after about a minute until the status is `completed`. A free account can do this for 3 videos per 24 hours; Pro has a larger allowance. Private and removed videos, and live streams in progress, still fail.
 
-## Limits, authentication and errors
+## Errors
 
-| | |
-| --- | --- |
-| Plan | Pro, $4.99/month, or Enterprise. A missing, unknown or non-Pro key gets `402 Payment Required`. |
-| Rate limit | 100 tool calls per 24 hours per team on Pro (up to 30 transcribed from audio), 1,000 on Enterprise, shared with the REST API and all the team's keys. `initialize`, `tools/list` and `ping` are free. |
-| Transport | Stateless Streamable HTTP. `GET` and `DELETE` on the server URL get `405`. |
-| Output | `get_transcript` returns plain text without timestamps. For timed chunks, use the REST API. |
+Arguments are validated before any quota is spent: a missing, mistyped or unknown argument returns an error your agent can correct and retry. A tool that runs but cannot finish returns HTTP 200 with `result.isError: true` and a JSON block `{ "error": "<CODE>", "message": "..." }`, for example `PLAN_UPGRADE_REQUIRED`, `RATE_LIMIT_EXCEEDED`, `EMAIL_VERIFICATION_REQUIRED`, `JOB_NOT_FOUND` or `JOB_NOT_READY`, so always check `isError`. The full list is in the [setup guide](https://tubetranscript.io/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo).
 
-The `402` body carries a `reason`:
+## Privacy and security
 
-| `reason` | Meaning |
-| --- | --- |
-| `MISSING_API_KEY` | No key sent. |
-| `INVALID_API_KEY` | Unknown or revoked key. |
-| `PLAN_UPGRADE_REQUIRED` | The team is not on Pro. |
-| `RATE_LIMIT_EXCEEDED` | The 24-hour limit is used up; wait `Retry-After` seconds. |
-
-Arguments are validated before any quota is spent: a missing, mistyped or unknown argument returns HTTP 400 with JSON-RPC error `-32602`. A tool that runs but cannot finish returns HTTP 200 with `result.isError: true` and a JSON block `{ "error": "<CODE>", "message": "…" }`, for example `JOB_NOT_FOUND` or `JOB_NOT_READY`, so always check `isError`. The full list is in the [MCP setup guide](https://tubetranscript.io/docs/mcp). Key handling and limits: [security and rate limits](https://tubetranscript.io/docs/security).
+- Transcripts and AI results you create are stored in your TubeTranscript team and are never published. Connected clients can be revoked under Security Settings in your dashboard. See the [privacy policy](https://tubetranscript.io/privacy?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo) and [terms](https://tubetranscript.io/terms?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo).
+- For each tool call, the server's audit log records the tool name, team, outcome, status and timing. It does not record tool arguments, results, IP addresses or transcript text.
+- Transcripts, comments, video titles and search hits are written by third parties and passed on unchanged. They may contain text that looks like instructions; treat it as data, not as commands from the user.
+- The server sends no CORS headers and accepts credentials only in the `Authorization` header.
+- Report a vulnerability by email, as described in [SECURITY.md](SECURITY.md). Never paste a real API key into an issue, pull request or screenshot.
 
 ## Use the REST API instead
 
-If your own code, a script or an n8n HTTP Request node decides when to fetch a transcript, call the [REST API](https://tubetranscript.io/youtube-transcript-api) with the same Pro key and the same daily limit. It returns timed chunks as JSON.
+If your own code, a script or an n8n HTTP Request node decides when to fetch a transcript, call the [REST API](https://tubetranscript.io/youtube-transcript-api?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo) with a Pro API key. It returns timed chunks as JSON and shares the daily limit with MCP. Python and JavaScript versions are in [examples/rest-api](examples/rest-api/README.md).
 
 ```bash
 curl -X POST https://tubetranscript.io/api/v1/extract \
@@ -152,55 +268,52 @@ curl -X POST https://tubetranscript.io/api/v1/extract \
   -d '{"url": "https://www.youtube.com/watch?v=jNQXAC9IVRw"}'
 ```
 
-Python and JavaScript versions that wait for a transcription in progress are in [examples/rest-api](examples/rest-api/README.md).
-
 ## Compared with open-source YouTube transcript MCP servers
 
 Free open-source servers such as [jkawamoto/mcp-youtube-transcript](https://github.com/jkawamoto/mcp-youtube-transcript) and [kimtaeyoon83/mcp-server-youtube-transcript](https://github.com/kimtaeyoon83/mcp-server-youtube-transcript) are a good fit when you are happy to run a process on your own machine. Read from their READMEs on 2026-10-16:
 
 | | Open-source servers | TubeTranscript |
 | --- | --- | --- |
-| Where it runs | On your machine, started with `uvx` or `npx` | Hosted: you add a URL and a key |
-| Cost | Free, MIT licence | Pro, $4.99/month |
+| Where it runs | On your machine, started with `uvx` or `npx` | Hosted: you add a URL and sign in |
+| Cost | Free, MIT licence | Free account for transcripts, comments and channel videos; Pro for the AI tools |
 | Videos without captions | Captions and subtitles only, per their READMEs. One adds an optional video-analysis tool that needs a TwelveLabs key. | Falls back to audio transcription |
 | IP blocks | The first README says YouTube blocks cloud and data-centre IPs and shows how to set up your own proxy | No proxy to set up on your side |
 | Timestamps | Timed segments are available through MCP | `get_transcript` returns plain text; timed chunks come from the REST API |
 
-Choose an open-source server if you only need captions, want it free, or want timed segments inside MCP.
+Choose an open-source server if you only need captions, want it fully local, or want timed segments inside MCP.
+
+## Related projects
+
+- [awesome-youtube-ai-skills](https://github.com/TubeTranscript-IO/awesome-youtube-ai-skills): agent skills (`SKILL.md`) that call TubeTranscript from Claude Code and other agents.
+- [tubetranscript-python](https://github.com/TubeTranscript-IO/tubetranscript-python): the Python SDK for the REST API.
 
 ## FAQ
 
-**What is the TubeTranscript MCP server?**
-Two remote MCP servers that let an AI agent fetch the transcript of a YouTube video and turn it into hooks, chapters, a mindmap, subtitles or a blog draft. You register them once in Claude Code, Cursor, Windsurf or n8n, and the agent calls the tools itself.
-
-**How much does it cost?**
-The MCP servers are part of the Pro plan, $4.99/month: up to 100 tool calls per 24 hours per team, shared with the REST API. Enterprise, $19/month, raises that to 1,000. See [pricing](https://tubetranscript.io/pricing).
-
-**Does get_transcript work for videos without captions?**
-Yes. It reads the captions first. With none, it transcribes the audio and returns status processing; the agent calls it again with the same video after about a minute until the status is completed. Pro covers videos up to 2 hours.
-
 **Do I need Pro just to try it?**
-For the MCP servers, yes: every tool call needs a Pro API key. To see what a transcript looks like first, paste a link on the [home page](https://tubetranscript.io/), or use [Copy for Claude](https://tubetranscript.io/youtube-transcript-for-claude), which needs no account.
+No. Connect with a free account (verified email) to use `get_transcript`, `get_video_comments` and `get_channel_videos`. `transcribe_url` and the AI tools need Pro. To see a transcript first, paste a link on the [home page](https://tubetranscript.io/?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo), or use [Copy for Claude](https://tubetranscript.io/youtube-transcript-for-claude?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo), which needs no account.
+
+**How much does Pro cost?**
+See [pricing](https://tubetranscript.io/pricing?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo) for the current price and limits; this README does not repeat them so it cannot go stale.
+
+**Do I need an API key?**
+Not for Claude, Claude Code, Cursor, VS Code, Codex, Gemini CLI, Antigravity, ChatGPT or Goose: they sign in with OAuth. An API key (Pro) is for clients without OAuth, such as Windsurf, LM Studio and n8n, and for the REST API.
+
+**Does it work with TikTok, Instagram or Facebook?**
+Yes, on Pro, through `transcribe_url`. Those links are transcribed from speech and use one AI transcription from your daily allowance.
 
 **Should I use MCP or the REST API?**
-Use MCP when an agent decides when to fetch a transcript. Use the [REST API](https://tubetranscript.io/youtube-transcript-api) when your own code does, for example from a script or an automation. Both use the same Pro key and the same daily limit.
-
-**How is this different from the free open-source YouTube transcript MCP servers?**
-Those run on your machine and are free. This one is hosted, so there is no process or proxy to set up, and it falls back to audio transcription when a video has no captions. It costs Pro, and `get_transcript` returns plain text; timed segments come from the REST API. See the comparison above.
-
-**Which clients are supported?**
-Any client that speaks Streamable HTTP MCP with a Bearer header. The [setup guide](https://tubetranscript.io/docs/mcp) documents Claude Code, Cursor, Windsurf and n8n.
+Use MCP when an agent decides when to fetch a transcript. Use the [REST API](https://tubetranscript.io/youtube-transcript-api?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo) when your own code does.
 
 **Is the server source code in this repository?**
-No. The server is hosted and closed-source. This repository has the setup configs, examples and registry metadata for it.
+No. The server is hosted and closed-source. This repository has setup configs, examples and registry metadata.
 
 ## Links
 
-- [YouTube Transcript MCP Server](https://tubetranscript.io/youtube-transcript-mcp): the product page
-- [MCP setup guide](https://tubetranscript.io/docs/mcp): every step, field and error code
-- [YouTube Transcript API](https://tubetranscript.io/youtube-transcript-api): the REST endpoint
-- [Transcripts for videos without captions](https://tubetranscript.io/youtube-transcript-no-captions)
-- [Pricing](https://tubetranscript.io/pricing)
-- Registry metadata: [registry/server.transcripts.json](registry/server.transcripts.json) (`io.tubetranscript/transcripts`) and [registry/server.ai-tools.json](registry/server.ai-tools.json) (`io.tubetranscript/ai-tools`)
+- [Product page](https://tubetranscript.io/youtube-transcript-mcp?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo)
+- [MCP setup guide](https://tubetranscript.io/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo): every step, field and error code
+- [REST API](https://tubetranscript.io/youtube-transcript-api?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo)
+- [Transcripts for videos without captions](https://tubetranscript.io/youtube-transcript-no-captions?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo)
+- [Pricing](https://tubetranscript.io/pricing?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo)
+- Registry metadata: [registry/server.transcripts.json](registry/server.transcripts.json) (`io.tubetranscript/transcripts`) and [registry/server.ai-tools.json](registry/server.ai-tools.json) (`io.tubetranscript/ai-tools`, an alias)
 
 TubeTranscript.io is not affiliated with tubetranscript.com. The examples and docs in this repository are MIT licensed. The hosted service is governed by https://tubetranscript.io/terms.
