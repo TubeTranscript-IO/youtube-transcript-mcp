@@ -1,6 +1,6 @@
 # YouTube transcript MCP for n8n
 
-Use the hosted TubeTranscript MCP servers from an n8n AI Agent. You need a [Pro API key](https://tubetranscript.io/pricing). Back to the [main README](../../README.md).
+Use the hosted TubeTranscript MCP server from an n8n AI Agent. You need a [Pro API key](https://tubetranscript.io/pricing). Back to the [main README](../../README.md).
 
 1. Open a workflow that contains an AI Agent node.
 2. Add an MCP Client Tool node to the agent's tool input.
@@ -9,11 +9,11 @@ Use the hosted TubeTranscript MCP servers from an n8n AI Agent. You need a [Pro 
 5. Set Authentication to Bearer Auth.
 6. Create a Bearer credential whose token is your `tt_live_…` API key.
 7. Save the workflow.
-8. Repeat steps 2 to 7 with endpoint `https://tubetranscript.io/api/mcp/tools` to add the AI tools. The agent needs both, because the AI tools take the `job_id` that `get_transcript` returns.
+8. One node is enough: the same endpoint serves every tool, and the AI tools (Pro) take the `job_id` that `get_transcript` returns.
 
 | n8n field | Value |
 | --- | --- |
-| Endpoint | `https://tubetranscript.io/api/mcp` (or `/api/mcp/tools`) |
+| Endpoint | `https://tubetranscript.io/api/mcp` (`/api/mcp/tools` is an alias) |
 | Server Transport | HTTP Streamable |
 | Authentication | Bearer Auth |
 | Credential token | Your `tt_live_…` API key |
