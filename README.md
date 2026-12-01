@@ -220,7 +220,7 @@ LM Studio's documentation shows static headers for remote servers and does not d
 
 ### Windsurf
 
-Windsurf's docs say Cascade supports OAuth for remote Streamable HTTP servers and use `serverUrl` for the URL. Add the entry below to `~/.codeium/windsurf/mcp_config.json` (the file the editor lists; the docs also name `~/.config/devin/mcp_config.json`, or `%AppData%/devin/mcp_config.json` on Windows, for Cascade, so use the file your build opens from Cascade's MCP settings), then refresh the MCP server list in Cascade. An entry without `headers` should offer a sign-in; we have not tested that, so the example uses a Pro API key. The file is also at [examples/windsurf/mcp_config.json](examples/windsurf/mcp_config.json).
+Per the [Windsurf Cascade docs](https://docs.devin.ai/windsurf/plugins/cascade/mcp), remote servers use `serverUrl` and support OAuth; add the entry below to `~/.codeium/windsurf/mcp_config.json` (the docs also name `~/.config/devin/mcp_config.json` for Cascade) and refresh the server list in Cascade. We have not tested the OAuth sign-in, so the example uses a Pro API key; the file is also at [examples/windsurf/mcp_config.json](examples/windsurf/mcp_config.json).
 
 ```json
 {
@@ -306,7 +306,7 @@ Choose an open-source server if you only need captions, want it fully local, or 
 ## FAQ
 
 **Do I need Pro just to try it?**
-No. Connect with a free account (verified email) to use `get_transcript`, `get_video_comments` and `get_channel_videos`. `transcribe_url` and the AI tools need Pro or above. To see a transcript first, paste a link on the [home page](https://tubetranscript.io/?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo), or use [Copy for Claude](https://tubetranscript.io/youtube-transcript-for-claude?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo), which needs no account.
+No. Connect with a free account (verified email) to use `get_transcript`, `get_video_comments` and `get_channel_videos`. `transcribe_url`, `search_transcripts` and the AI tools need Pro or above. To see a transcript first, paste a link on the [home page](https://tubetranscript.io/?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo), or use [Copy for Claude](https://tubetranscript.io/youtube-transcript-for-claude?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo), which needs no account.
 
 **How much does Pro cost?**
 See [pricing](https://tubetranscript.io/pricing?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo) for the current price and limits; this README does not repeat them so it cannot go stale.
