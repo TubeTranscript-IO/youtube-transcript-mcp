@@ -1,6 +1,6 @@
 # TubeTranscript MCP for Windsurf
 
-Add the hosted TubeTranscript MCP server to Windsurf with a [Pro API key](https://tubetranscript.io/pricing?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo). Back to the [main README](../../README.md).
+Add the hosted TubeTranscript MCP server to Windsurf with a [Pro API key](https://tubetranscript.io/pricing?utm_source=github&utm_medium=readme&utm_campaign=mcp_repo). Windsurf can also sign in with OAuth if you omit the `headers` entry, which we have not tested; see the [main README](../../README.md#windsurf). Back to the [main README](../../README.md).
 
 1. Open `~/.codeium/windsurf/mcp_config.json`.
 2. Paste the contents of [mcp_config.json](mcp_config.json) into it.

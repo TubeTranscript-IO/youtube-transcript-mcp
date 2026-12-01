@@ -1,7 +1,7 @@
 # Security policy
 
 This repository holds setup configs, examples and documentation for the hosted
-TubeTranscript MCP servers. The servers themselves are not in this repository.
+TubeTranscript MCP server. The server itself is not in this repository.
 
 ## Reporting a vulnerability
 
